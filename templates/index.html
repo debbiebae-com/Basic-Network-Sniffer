@@ -187,10 +187,15 @@
 </main>
 
 <!-- ======================= LEARN CARD ======================= -->
-<aside id="learnCard" class="learn-card" hidden>
-  <button class="learn-close" id="learnClose" aria-label="Close explanation">✕</button>
-  <h3 id="learnTitle"></h3>
-  <p id="learnBody"></p>
+<aside id="learnCard" class="learn-card explanation-card" aria-live="polite" hidden>
+  <div class="explanation-head">
+    <div><span class="explanation-kicker">INTERACTION EXPLAINED</span><h3 id="learnTitle"></h3></div>
+    <button class="learn-close" id="learnClose" aria-label="Close explanation">✕</button>
+  </div>
+  <div class="explanation-section"><h4>What you're seeing</h4><p id="learnBody"></p></div>
+  <div class="explanation-section"><h4>How it works</h4><p id="learnHow"></p></div>
+  <div class="explanation-section"><h4>Why it matters</h4><p id="learnWhy"></p></div>
+  <div class="explanation-script"><h4>Presentation explanation</h4><p id="learnScript"></p></div>
 </aside>
 
 <!-- ======================= PRESENTER SCRIPT ======================= -->
@@ -199,7 +204,7 @@
     <h2> Presenter script</h2>
     <button class="learn-close" id="tourClose" aria-label="Close presenter script">✕</button>
   </div>
-  <p class="tour-intro">Follow the steps in order. Each step highlights where to look and gives you the exact words to say.</p>
+  <p class="tour-intro">Follow the steps in order. Each step highlights the relevant part of PacketLens and displays a written explanation for your recording.</p>
   <div class="tour-progress"><span id="tourStepLabel">Step 1 of 7</span><div class="tour-bar"><div id="tourBarFill"></div></div></div>
   <h3 id="tourTitle"></h3>
   <p id="tourSay" class="tour-say"></p>
