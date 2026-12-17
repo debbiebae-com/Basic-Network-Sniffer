@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PacketLens — Basic Network Sniffer (Presentation Prototype)</title>
+<title>PacketLens — Network Traffic Inspector</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -18,7 +18,7 @@
     </div>
     <div>
       <h1>PacketLens <span class="subtitle">Basic Network Sniffer</span></h1>
-      <p class="tagline">A presentation prototype — every control explains itself. Click anything with a <span class="info-dot" title="info">i</span> to learn what it does.</p>
+      <p class="tagline">A small, practical tool for inspecting network traffic.</p>
     </div>
   </div>
   <div class="header-status">
@@ -29,7 +29,7 @@
 
 <!-- ======================= NARRATION BAR ======================= -->
 <section class="narration" id="narrationBar" aria-live="polite">
-  <div class="narration-label">🎙️ WHAT TO SAY RIGHT NOW</div>
+  <div class="narration-label">CAPTURE NOTES</div>
   <p id="narrationText">Welcome! This app captures network packets and shows what’s inside them. Press <strong>Start</strong> and watch packets appear — then click one to dissect it layer by layer.</p>
 </section>
 
@@ -37,8 +37,8 @@
 <section class="controls" aria-label="Capture controls">
   <div class="control-group">
     <button id="btnStart" class="btn btn-primary" title="Start or pause packet capture">▶ Start capture</button>
-    <button id="btnClear" class="btn" title="Delete all captured packets and start fresh">🗑 Clear</button>
-    <button id="btnExport" class="btn" title="Download captured packets as a .pcap file (open in Wireshark)">⬇ Export .pcap</button>
+    <button id="btnClear" class="btn" title="Delete all captured packets and start fresh">Clear</button>
+    <button id="btnExport" class="btn" title="Download captured packets as a .pcap file (open in Wireshark)">Export .pcap</button>
   </div>
 
   <div class="control-group">
@@ -71,8 +71,8 @@
   </div>
 
   <div class="control-group grow">
-    <button id="btnTour" class="btn btn-accent" title="Open the step-by-step presenter script">🎓 Presenter script</button>
-    <button id="btnShortcuts" class="btn" title="Show keyboard shortcuts">⌨ Shortcuts</button>
+    <button id="btnTour" class="btn btn-accent" title="Open the step-by-step presenter script">Presenter guide</button>
+    <button id="btnShortcuts" class="btn" title="Show keyboard shortcuts">Shortcuts</button>
   </div>
 </section>
 
@@ -84,7 +84,7 @@
   <!-- ---- Packet list ---- -->
   <section class="panel" id="packetPanel">
     <div class="panel-head">
-      <h2>📡 Captured packets <span id="packetCount" class="count-pill">0</span></h2>
+      <h2>Captured packets <span id="packetCount" class="count-pill">0</span></h2>
       <button class="info-dot" data-explain="packets" aria-label="Explain packet list">i</button>
     </div>
 
@@ -108,13 +108,13 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">👆 Click any packet to dissect it. The inspector on the right explains every layer.</p>
+    <p class="hint">Select a packet to inspect its headers, fields and payload.</p>
   </section>
 
   <!-- ---- Inspector ---- -->
   <section class="panel" id="inspectorPanel">
     <div class="panel-head">
-      <h2>🔍 Packet inspector</h2>
+      <h2>Packet inspector</h2>
       <button class="info-dot" data-explain="inspector" aria-label="Explain inspector">i</button>
     </div>
 
@@ -150,7 +150,7 @@
   <!-- ---- Stats ---- -->
   <section class="panel stats-panel" id="statsPanel">
     <div class="panel-head">
-      <h2>📊 Traffic overview</h2>
+      <h2>Traffic overview</h2>
       <button class="info-dot" data-explain="stats" aria-label="Explain stats">i</button>
     </div>
     <div class="stats-grid">
@@ -196,7 +196,7 @@
 <!-- ======================= PRESENTER SCRIPT ======================= -->
 <aside id="tourPanel" class="tour-panel" hidden>
   <div class="tour-head">
-    <h2>🎓 Presenter script</h2>
+    <h2> Presenter script</h2>
     <button class="learn-close" id="tourClose" aria-label="Close presenter script">✕</button>
   </div>
   <p class="tour-intro">Follow the steps in order. Each step highlights where to look and gives you the exact words to say.</p>
@@ -214,7 +214,7 @@
 <!-- ======================= SHORTCUTS ======================= -->
 <div id="shortcutsOverlay" class="overlay" hidden>
   <div class="overlay-card">
-    <h2>⌨ Keyboard shortcuts</h2>
+    <h2>Keyboard shortcuts</h2>
     <table class="shortcut-table">
       <tr><td><kbd>Space</kbd></td><td>Start / pause capture</td></tr>
       <tr><td><kbd>C</kbd></td><td>Clear packets</td></tr>
