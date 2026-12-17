@@ -20,6 +20,10 @@
 
 * { box-sizing: border-box; }
 
+/* Keep the native hidden attribute authoritative, even on elements with a
+   component display rule (for example .overlay { display: grid }). */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   background: radial-gradient(1200px 600px at 20% -10%, #16305a 0%, var(--bg) 55%) fixed;
