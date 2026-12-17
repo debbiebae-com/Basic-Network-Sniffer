@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PacketLens — Basic Network Sniffer (Presentation Prototype)</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ======================= HEADER ======================= -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>
+      </svg>
+    </div>
+    <div>
+      <h1>PacketLens <span class="subtitle">Basic Network Sniffer</span></h1>
+      <p class="tagline">A presentation prototype — every control explains itself. Click anything with a <span class="info-dot" title="info">i</span> to learn what it does.</p>
+    </div>
+  </div>
+  <div class="header-status">
+    <span id="modeBadge" class="badge badge-sim">● SIMULATION</span>
+    <span id="statusPill" class="status-pill">Starting…</span>
+  </div>
+</header>
+
+<!-- ======================= NARRATION BAR ======================= -->
+<section class="narration" id="narrationBar" aria-live="polite">
+  <div class="narration-label">🎙️ WHAT TO SAY RIGHT NOW</div>
+  <p id="narrationText">Welcome! This app captures network packets and shows what’s inside them. Press <strong>Start</strong> and watch packets appear — then click one to dissect it layer by layer.</p>
+</section>
+
+<!-- ======================= CONTROLS ======================= -->
+<section class="controls" aria-label="Capture controls">
+  <div class="control-group">
+    <button id="btnStart" class="btn btn-primary" title="Start or pause packet capture">▶ Start capture</button>
+    <button id="btnClear" class="btn" title="Delete all captured packets and start fresh">🗑 Clear</button>
+    <button id="btnExport" class="btn" title="Download captured packets as a .pcap file (open in Wireshark)">⬇ Export .pcap</button>
+  </div>
+
+  <div class="control-group">
+    <label class="field-label" for="modeSelect">Mode
+      <button class="info-dot" data-explain="mode" aria-label="Explain mode">i</button>
+    </label>
+    <select id="modeSelect" class="select">
+      <option value="simulation" selected>Simulation (demo story)</option>
+      <option value="live">Live capture (real network)</option>
+    </select>
+  </div>
+
+  <div class="control-group" id="ifaceGroup" hidden>
+    <label class="field-label" for="ifaceSelect">Interface
+      <button class="info-dot" data-explain="iface" aria-label="Explain interface">i</button>
+    </label>
+    <select id="ifaceSelect" class="select"><option value="">Auto (default)</option></select>
+  </div>
+
+  <div class="control-group">
+    <label class="field-label" for="speedSelect">Speed
+      <button class="info-dot" data-explain="speed" aria-label="Explain speed">i</button>
+    </label>
+    <select id="speedSelect" class="select">
+      <option value="0.5">0.5× (slow)</option>
+      <option value="1" selected>1× (normal)</option>
+      <option value="2">2× (fast)</option>
+      <option value="4">4× (very fast)</option>
+    </select>
+  </div>
+
+  <div class="control-group grow">
+    <button id="btnTour" class="btn btn-accent" title="Open the step-by-step presenter script">🎓 Presenter script</button>
+    <button id="btnShortcuts" class="btn" title="Show keyboard shortcuts">⌨ Shortcuts</button>
+  </div>
+</section>
+
+<div id="warningBar" class="warning" hidden></div>
+
+<!-- ======================= MAIN GRID ======================= -->
+<main class="grid">
+
+  <!-- ---- Packet list ---- -->
+  <section class="panel" id="packetPanel">
+    <div class="panel-head">
+      <h2>📡 Captured packets <span id="packetCount" class="count-pill">0</span></h2>
+      <button class="info-dot" data-explain="packets" aria-label="Explain packet list">i</button>
+    </div>
+
+    <div class="filters">
+      <div class="chips" id="protoChips" role="group" aria-label="Filter by protocol"></div>
+      <div class="filter-row">
+        <input id="searchInput" class="input" type="search" placeholder="Search IP, port, or text… (e.g. 8.8.8.8 or 443)">
+        <span id="filterPreview" class="filter-preview">Showing all packets.</span>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="packet-table">
+        <thead>
+          <tr>
+            <th>#</th><th>Time</th><th>Protocol</th><th>Source → Destination</th><th>Size</th>
+          </tr>
+        </thead>
+        <tbody id="packetBody">
+          <tr class="empty-row"><td colspan="5">No packets yet — press <strong>Start capture</strong>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">👆 Click any packet to dissect it. The inspector on the right explains every layer.</p>
+  </section>
+
+  <!-- ---- Inspector ---- -->
+  <section class="panel" id="inspectorPanel">
+    <div class="panel-head">
+      <h2>🔍 Packet inspector</h2>
+      <button class="info-dot" data-explain="inspector" aria-label="Explain inspector">i</button>
+    </div>
+
+    <div id="inspectorEmpty" class="inspector-empty">
+      <p><strong>Nothing selected.</strong></p>
+      <p>Click a packet in the list and this panel will:</p>
+      <ol>
+        <li>Draw the <strong>flow</strong> (who sent it to whom)</li>
+        <li>Break it into <strong>layers</strong> (Ethernet → IP → TCP/UDP → App)</li>
+        <li>Explain <strong>every field</strong> in plain English</li>
+        <li>Show the <strong>raw bytes</strong> (hex dump)</li>
+      </ol>
+    </div>
+
+    <div id="inspectorBody" hidden>
+      <div class="flow" id="flowDiagram" aria-label="Packet flow"></div>
+
+      <div class="layer-stack" id="layerStack"></div>
+
+      <h3 class="subhead">Field-by-field</h3>
+      <table class="field-table">
+        <tbody id="fieldBody"></tbody>
+      </table>
+
+      <h3 class="subhead">Payload (what the app actually sent)</h3>
+      <pre id="payloadBox" class="payload-box"></pre>
+
+      <h3 class="subhead">Raw bytes (hex dump)</h3>
+      <pre id="hexBox" class="hex-box"></pre>
+    </div>
+  </section>
+
+  <!-- ---- Stats ---- -->
+  <section class="panel stats-panel" id="statsPanel">
+    <div class="panel-head">
+      <h2>📊 Traffic overview</h2>
+      <button class="info-dot" data-explain="stats" aria-label="Explain stats">i</button>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-num" id="statPackets">0</div>
+        <div class="stat-label">Packets captured</div>
+        <p class="stat-note">Each row in the list is one packet — the unit of data on a network.</p>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statBytes">0</div>
+        <div class="stat-label">Bytes on the wire</div>
+        <p class="stat-note">Headers + payload. Headers are the “envelope”, payload is the “letter”.</p>
+      </div>
+      <div class="stat-card chart-card">
+        <canvas id="donutCanvas" width="140" height="140" aria-label="Protocol distribution chart"></canvas>
+        <div>
+          <div class="stat-label">Protocol mix</div>
+          <ul id="donutLegend" class="legend"></ul>
+        </div>
+        <p class="stat-note">Different protocols do different jobs — DNS finds addresses, TCP guarantees delivery, UDP is fast &amp; simple.</p>
+      </div>
+      <div class="stat-card chart-card">
+        <canvas id="timelineCanvas" width="220" height="80" aria-label="Packets per second chart"></canvas>
+        <div class="stat-label">Traffic over time</div>
+        <p class="stat-note">Bursts = a page loading. Quiet periods = an idle network. Watch it spike on every HTTP request.</p>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Top talkers (by source IP)</div>
+        <ul id="talkerList" class="talker-list"></ul>
+        <p class="stat-note">Who is sending the most? In a real investigation, this is where you start.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ======================= LEARN CARD ======================= -->
+<aside id="learnCard" class="learn-card" hidden>
+  <button class="learn-close" id="learnClose" aria-label="Close explanation">✕</button>
+  <h3 id="learnTitle"></h3>
+  <p id="learnBody"></p>
+</aside>
+
+<!-- ======================= PRESENTER SCRIPT ======================= -->
+<aside id="tourPanel" class="tour-panel" hidden>
+  <div class="tour-head">
+    <h2>🎓 Presenter script</h2>
+    <button class="learn-close" id="tourClose" aria-label="Close presenter script">✕</button>
+  </div>
+  <p class="tour-intro">Follow the steps in order. Each step highlights where to look and gives you the exact words to say.</p>
+  <div class="tour-progress"><span id="tourStepLabel">Step 1 of 7</span><div class="tour-bar"><div id="tourBarFill"></div></div></div>
+  <h3 id="tourTitle"></h3>
+  <p id="tourSay" class="tour-say"></p>
+  <p id="tourWhy" class="tour-why"></p>
+  <div class="tour-actions">
+    <button id="tourPrev" class="btn">← Back</button>
+    <button id="tourNext" class="btn btn-primary">Next →</button>
+  </div>
+  <p class="tour-keys">Keys: <kbd>←</kbd>/<kbd>→</kbd> move steps · <kbd>Space</kbd> start/pause · <kbd>Esc</kbd> close</p>
+</aside>
+
+<!-- ======================= SHORTCUTS ======================= -->
+<div id="shortcutsOverlay" class="overlay" hidden>
+  <div class="overlay-card">
+    <h2>⌨ Keyboard shortcuts</h2>
+    <table class="shortcut-table">
+      <tr><td><kbd>Space</kbd></td><td>Start / pause capture</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Clear packets</td></tr>
+      <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Move packet selection</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Open selected packet</td></tr>
+      <tr><td><kbd>1</kbd>–<kbd>7</kbd></td><td>Jump to presenter step</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next presenter step</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Close panels</td></tr>
+      <tr><td><kbd>?</kbd></td><td>This shortcuts card</td></tr>
+    </table>
+    <button class="btn btn-primary" id="shortcutsClose">Got it</button>
+  </div>
+</div>
+
+<footer class="footer">
+  <p>PacketLens · built with <strong>Python + scapy + Flask</strong> · Simulation mode builds real scapy packets and dissects them — no admin rights needed. Run with <code>sudo python app.py</code> for live capture.</p>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
