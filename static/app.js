@@ -85,10 +85,9 @@ const EXPLAIN = {
 
 document.querySelectorAll(".info-dot[data-explain]").forEach((btn) => {
   btn.addEventListener("click", () => {
+    const key = ({ mode: "mode", iface: "interface", speed: "speed", packets: "packet", inspector: "packet", stats: "stats" })[btn.dataset.explain] || "packet";
+    showExplanation(key);
     const [title, body] = EXPLAIN[btn.dataset.explain] || ["Info", ""];
-    els.learnTitle.textContent = title;
-    els.learnBody.textContent = body;
-    els.learnCard.hidden = false;
     narrate(`<strong>${title}:</strong> ${body}`);
   });
 });
