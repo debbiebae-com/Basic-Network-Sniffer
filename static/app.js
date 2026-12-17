@@ -37,6 +37,9 @@ const els = {
   learnCard: $("learnCard"),
   learnTitle: $("learnTitle"),
   learnBody: $("learnBody"),
+  learnHow: $("learnHow"),
+  learnWhy: $("learnWhy"),
+  learnScript: $("learnScript"),
   tourPanel: $("tourPanel"),
   tourStepLabel: $("tourStepLabel"),
   tourBarFill: $("tourBarFill"),
@@ -289,7 +292,7 @@ els.searchInput.addEventListener("input", () => {
   state.search = els.searchInput.value;
   renderTable();
   if (state.search.trim()) {
-    narrate(`<strong>Searching for “${state.search.trim()}”.</strong> The preview below the box translates your filter into plain English — that’s exactly what a BPF filter does on the command line.`);
+    narrate(`<strong>Searching for “${state.search.trim()}”.</strong> The preview below the box explains the conditions used by this app’s table filter. This is a simple application-level search, not a BPF capture filter.`);
   }
 });
 
@@ -336,6 +339,13 @@ async function selectPacket(id, userInitiated = false) {
 
   if (userInitiated) {
     narrate(`<strong>Packet #${full.id} — ${full.protocol}:</strong> ${full.narration} The layers below show how it’s wrapped: each layer adds its own header, like Russian dolls.`);
+    showExplanation("packet", {
+      title: `Packet #${full.id} — ${full.protocol}`,
+      what: full.narration || EXPLANATION_DETAILS.packet.what,
+      how: `This packet travels from ${full.src_ip} to ${full.dst_ip}. PacketLens decodes its available protocol layers and fields, then presents the payload preview and raw hexadecimal bytes.`,
+      why: "A packet contains the addressing and protocol information needed to move data through a network. Inspecting it helps us understand the communication taking place.",
+      script: `This is packet number ${full.id}, using ${full.protocol}. Its source address is ${full.src_ip} and its destination address is ${full.dst_ip}. The inspector lets us examine its layers, individual fields, payload preview and raw bytes.`
+    });
   }
 }
 
@@ -459,7 +469,7 @@ const TOUR = [
   {
     target: "#searchInput",
     title: "6 · Filtering like an analyst",
-    say: "“Type an IP or port. The preview translates your filter into plain English — that’s what BPF filters do on the command line, and it’s how we hunt for attacks.”",
+    say: "“Type an IP or port. The preview translates your filter into plain English — this is an application-level search rather than a BPF capture filter. Analysts use filters to narrow large captures to relevant traffic.”",
     why: "Goal: filtering. Try searching 443 or 8.8.8.8.",
   },
   {
@@ -543,6 +553,167 @@ document.addEventListener("keydown", (e) => {
     showTourStep(parseInt(e.key, 10) - 1);
   }
 });
+
+
+/* ------------------------------------------------------------------ */
+/* Contextual written explanations for interactive presentation        */
+/* ------------------------------------------------------------------ */
+const EXPLANATION_DETAILS = {
+  start: {
+    title: "Starting packet capture",
+    what: "PacketLens has started collecting packets. In Simulation mode, the app plays a controlled browsing scenario; in Live mode, it listens to a selected network interface.",
+    how: "The Flask backend controls the SnifferEngine. Scapy is used to build and dissect packets in the demonstration, or to capture packets from an interface when live capture is enabled.",
+    why: "Capturing packets gives us evidence of how devices communicate and lets us inspect addressing, protocols, packet sizes and data.",
+    script: "I am starting the packet capture. PacketLens uses Python and Scapy to collect or generate network packets and then analyse their structure. As traffic appears, we can inspect each packet to understand how devices exchange information."
+  },
+  pause: {
+    title: "Pausing packet capture",
+    what: "Capture has stopped for now. Packets already collected remain available for inspection.",
+    how: "The app sends a stop request to the Flask backend, which tells the capture engine to stop collecting new packets. The existing packet records are not deleted.",
+    why: "Pausing lets us examine a specific packet without new traffic continually arriving.",
+    script: "I am pausing the capture so we can focus on the packets already collected. This does not erase the data; it simply stops adding new packets while we inspect the results."
+  },
+  clear: {
+    title: "Clearing the packet list",
+    what: "The current packet collection has been removed from the display and the capture history has been reset.",
+    how: "The interface sends a clear request to the backend. The engine clears its stored packets and the browser resets the selected packet and table.",
+    why: "Starting with an empty capture makes a demonstration easier to follow and prevents old packets from being confused with new results.",
+    script: "The Clear control removes the current capture so we can begin a fresh demonstration. This gives us a clean packet list and makes it easier to follow the next sequence of network activity."
+  },
+  export: {
+    title: "Exporting a packet capture",
+    what: "The export control downloads the captured packets as a PCAP file, provided packets have been collected.",
+    how: "The Flask endpoint serialises the captured packets into the PCAP format. PCAP is a widely supported format that packet-analysis tools can open.",
+    why: "Exporting lets us continue analysis in tools such as Wireshark and compare this application's results with a dedicated network analyser.",
+    script: "I can export the captured traffic as a PCAP file. This format is supported by tools such as Wireshark, so the same packet capture can be examined in more detail outside PacketLens."
+  },
+  mode: {
+    title: "Choosing a capture mode",
+    what: "Simulation mode uses a controlled demonstration sequence. Live capture mode attempts to listen to traffic on a real network interface.",
+    how: "Simulation is designed to work without elevated capture permissions. Live capture depends on operating-system permissions and the availability of a suitable network interface.",
+    why: "Simulation makes the demonstration repeatable. Live capture shows real traffic, but should only be used on networks you own or are authorised to monitor.",
+    script: "PacketLens provides two modes. Simulation gives us predictable example traffic for learning, while Live Capture listens to a real network interface. I will use simulation for a repeatable demonstration, and live capture only where I have permission."
+  },
+  interface: {
+    title: "Selecting a network interface",
+    what: "A network interface is the connection through which a computer sends and receives traffic, such as Wi-Fi or Ethernet.",
+    how: "In Live mode, Scapy uses the selected interface as the source for packet capture. Auto allows the capture engine to choose the default interface.",
+    why: "Choosing the correct interface matters because traffic visible on one interface may not be visible on another.",
+    script: "This setting selects which network interface PacketLens listens to. A computer may have Wi-Fi, Ethernet, or virtual interfaces, and selecting the correct one determines which traffic can be observed."
+  },
+  speed: {
+    title: "Adjusting simulation speed",
+    what: "This setting changes how quickly the scripted simulation presents packets.",
+    how: "The selected multiplier is sent to the backend when capture starts and controls the timing of the simulation sequence. It does not make a real network faster.",
+    why: "A slower speed gives viewers more time to read each packet, while a faster speed demonstrates a busier flow of traffic.",
+    script: "The speed control changes the playback rate of the simulation only. I can slow it down to make individual packets easier to understand or speed it up to show a larger amount of traffic."
+  },
+  packet: {
+    title: "Inspecting a captured packet",
+    what: "The selected row represents one packet. Its source, destination, protocol and size are summarised in the table.",
+    how: "PacketLens requests the full packet record from the backend and displays its flow, protocol layers, decoded fields, payload preview and hexadecimal bytes.",
+    why: "Examining an individual packet connects the summary in the table to the underlying structure of network communication.",
+    script: "I have selected a packet to inspect its contents. We can see where it came from, where it is going, which protocol it uses, and how the packet is structured into layers and fields."
+  },
+  filter: {
+    title: "Filtering by protocol",
+    what: "The protocol chips limit the visible packet rows to selected protocols. Choosing All protocols removes that restriction.",
+    how: "The browser filters the packet records already loaded into the interface by their protocol label. This changes the displayed list, not the packets being captured.",
+    why: "Protocol filtering helps isolate one kind of network activity so it is easier to study without unrelated packets in the way.",
+    script: "I can use these protocol filters to focus on a particular type of traffic, such as TCP, UDP, DNS or ICMP. The filter changes which rows are displayed, making the capture easier to analyse."
+  },
+  search: {
+    title: "Searching captured traffic",
+    what: "The search box looks for matching IP addresses, port numbers, protocol names or payload preview text in the packets currently loaded.",
+    how: "The browser applies a text match to the packet records and updates the visible table and match count. This is an interface search, not a kernel-level BPF capture filter.",
+    why: "Searching helps locate a particular host, service or piece of visible payload text in a larger packet list.",
+    script: "The search field helps narrow the displayed packets using an IP address, port, protocol or text preview. This is useful when investigating a particular host or service. It filters the results shown in the interface rather than changing what the capture engine collects."
+  },
+  stats: {
+    title: "Understanding the traffic overview",
+    what: "The overview summarises packet count, total bytes, protocol distribution, traffic over time and the busiest source addresses.",
+    how: "The backend calculates these values from the captured packet records. The browser renders the protocol distribution and timeline as charts.",
+    why: "Statistics reveal patterns that are difficult to notice by looking at individual packets, such as traffic bursts or unusually active hosts.",
+    script: "This overview summarises the captured traffic. Packet and byte totals show the volume, the protocol chart shows the types of traffic, the timeline shows when packets arrived, and the top talkers list identifies the busiest source addresses."
+  },
+  payload: {
+    title: "Reading the packet payload",
+    what: "The payload is the data carried by a packet beyond its protocol headers. Some packets contain no application payload.",
+    how: "PacketLens displays a readable preview of available payload bytes. The content may be text, binary data, encrypted data, or absent.",
+    why: "The payload can help explain what an application is communicating, but encrypted protocols such as HTTPS generally prevent the application content from being read directly.",
+    script: "The payload is the data carried inside the packet, while headers contain delivery and protocol information. Depending on the protocol, this preview may show readable text, binary content, or no application data. Encrypted traffic cannot normally be interpreted as plain text here."
+  },
+  hex: {
+    title: "Viewing raw packet bytes",
+    what: "The hexadecimal view shows the packet as raw bytes rather than as decoded protocol fields.",
+    how: "Each byte is represented using a two-digit hexadecimal value. The decoded inspector translates selected byte ranges into protocol fields.",
+    why: "Raw bytes provide the underlying evidence and help explain how protocol analysers interpret packet data.",
+    script: "This hexadecimal dump shows the packet in its raw byte form. The inspector above translates parts of these bytes into meaningful protocol fields, while this view lets us see the original data representation."
+  },
+  tour: {
+    title: "Guided presentation",
+    what: "The presenter guide is a sequence of steps covering the main parts of the network sniffer.",
+    how: "Each step highlights a relevant part of the interface and displays written presentation text alongside the demonstration.",
+    why: "A consistent walkthrough helps the audience follow the task from packet capture through analysis and export.",
+    script: "The guided presentation organises the demonstration into a clear sequence, from capturing packets to examining their structure, understanding protocols and exporting the results."
+  }
+};
+
+function showExplanation(key, overrides = {}) {
+  const item = { ...(EXPLANATION_DETAILS[key] || EXPLANATION_DETAILS.packet), ...overrides };
+  els.learnTitle.textContent = item.title;
+  els.learnBody.textContent = item.what;
+  els.learnHow.textContent = item.how;
+  els.learnWhy.textContent = item.why;
+  els.learnScript.textContent = item.script;
+  els.learnCard.hidden = false;
+}
+
+function explainInteraction(event) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  if (target.closest("#learnCard, #tourPanel, #shortcutsOverlay")) return;
+  const control = target.closest("button, select, input, tr[data-id], .stat-card, canvas, .layer, .flow-node");
+  if (!control) return;
+
+  const id = control.id;
+  if (id === "btnStart") showExplanation(state.running ? "pause" : "start");
+  else if (id === "btnClear") showExplanation("clear");
+  else if (id === "btnExport") showExplanation("export");
+  else if (id === "modeSelect") showExplanation("mode");
+  else if (id === "ifaceSelect") showExplanation("interface");
+  else if (id === "speedSelect") showExplanation("speed");
+  else if (id === "btnTour") showExplanation("tour");
+  else if (id === "searchInput") showExplanation("search");
+  else if (control.matches("tr[data-id]")) showExplanation("packet");
+  else if (control.matches("#protoChips button")) showExplanation("filter");
+  else if (control.closest("#statsPanel") || control.id === "donutCanvas" || control.id === "timelineCanvas") showExplanation("stats");
+  else if (control.closest("#inspectorPanel")) {
+    if (control.closest(".layer")) {
+      const layerName = control.querySelector(".layer-name")?.textContent || "Protocol layer";
+      showExplanation("packet", {
+        title: layerName,
+        what: control.querySelector(".layer-summary")?.textContent || "This is one layer in the selected packet.",
+        how: control.querySelector(".layer-explain")?.textContent || EXPLANATION_DETAILS.packet.how,
+        why: "Network communication is layered. Each protocol layer provides a particular service to the layer above it.",
+        script: "This section shows one layer of the packet. The layers work together to provide local delivery, network addressing, transport and application communication."
+      });
+    } else if (control.id === "payloadBox") showExplanation("payload");
+    else if (control.id === "hexBox") showExplanation("hex");
+    else showExplanation("packet");
+  }
+}
+
+document.addEventListener("click", explainInteraction, true);
+document.addEventListener("change", (event) => {
+  if (event.target.id === "modeSelect") showExplanation("mode");
+  else if (event.target.id === "ifaceSelect") showExplanation("interface");
+  else if (event.target.id === "speedSelect") showExplanation("speed");
+}, true);
+document.addEventListener("input", (event) => {
+  if (event.target.id === "searchInput") showExplanation("search");
+}, true);
+
 
 /* ------------------------------------------------------------------ */
 /* Boot                                                                */
