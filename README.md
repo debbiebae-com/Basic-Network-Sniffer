@@ -1,6 +1,6 @@
 # PacketLens — Basic Network Sniffer
 
-A presentation-oriented Python packet sniffer and protocol explainer. It pairs a Scapy capture/dissection engine with a guided, high-contrast web UI: packet list, layer-by-layer inspector, plain-English field explanations, traffic charts, searchable filters, PCAP export, and an in-app presenter script. Interactions update a “what to say” narration bar so the app is easy to explain live.
+A presentation-oriented Python packet sniffer and protocol explainer. It pairs a Scapy capture/dissection engine with a guided, high-contrast web UI: packet list, layer-by-layer inspector, plain-English field explanations, traffic charts, searchable filters, PCAP export, and an automated presenter walkthrough. The walkthrough executes a connected simulated packet story, updates contextual explanations, selects real packet records, opens the inspector, refreshes traffic statistics, and exports a PCAP.
 
 ## Quick start
 
@@ -29,7 +29,7 @@ Select **Live capture** and an interface (or Auto), then Start. If privileges or
 3. Walk down the layers: **Ethernet** (local hardware delivery), **IP** (routing), **TCP/UDP** (transport), then the application protocol.
 4. The **fields** show what each header value means; the hex dump shows bytes on the wire.
 5. Explain the story: ARP finds a local MAC address, DNS resolves a name, TCP establishes a reliable connection, HTTP requests a page. TLS encrypts modern HTTPS content.
-6. Use the **Presenter script** for a guided seven-step walkthrough. All controls have an info button or update the narration bar.
+6. Start **Presenter Notes** for a seven-scene automated demonstration. It resets the capture, starts the simulation, filters and selects DNS/TCP/HTTP/TLS records, reveals the traffic overview, and downloads a PCAP. The docked guide provides direct written narration, action status, key points, and a copy action.
 
 ## Features
 
@@ -38,7 +38,7 @@ Select **Live capture** and an interface (or Auto), then Start. If privileges or
 - Plain-English layer and field explanations, payload preview, raw hex dump.
 - Protocol chips, text/IP/port search, protocol donut, activity timeline, top talkers.
 - Download a `.pcap` file for Wireshark and keyboard shortcuts (`?` for help).
-- Responsive dark UI designed for projection and teaching.
+- Responsive dark UI with a docked Presenter Notes guide and contextual field guide.\n- Automated walkthrough actions use the existing capture, filter, packet-inspection, stats, and PCAP-export APIs.
 
 ## Project structure
 
