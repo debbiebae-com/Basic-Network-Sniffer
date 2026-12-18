@@ -222,6 +222,7 @@ function renderChips() {
   all.addEventListener("click", () => {
     state.activeProtos.clear();
     renderChips(); renderTable();
+    recordInteraction("Cleared the protocol filter; all captured protocols are visible.");
     narrate("<strong>Filter cleared.</strong> Showing every protocol again — TCP, UDP, DNS, HTTP, ICMP, ARP…");
   });
   els.protoChips.appendChild(all);
@@ -234,6 +235,7 @@ function renderChips() {
     chip.addEventListener("click", () => {
       active ? state.activeProtos.delete(proto) : state.activeProtos.add(proto);
       renderChips(); renderTable();
+      recordInteraction(state.activeProtos.size ? `Applied protocol filter: ${[...state.activeProtos].join(", ")}.` : "Cleared the protocol filter; all protocols are visible.");
       narrate(
         state.activeProtos.size
           ? `<strong>Filtering to ${[...state.activeProtos].join(", ")}.</strong> This is how analysts hunt: ignore the noise, keep only the protocol you care about.`
@@ -295,6 +297,7 @@ function renderTable(newIds = new Set()) {
 els.searchInput.addEventListener("input", () => {
   state.search = els.searchInput.value;
   renderTable();
+  recordInteraction(state.search.trim() ? `Applied packet search: ${state.search.trim()}.` : "Cleared the packet search.");
   if (state.search.trim()) {
     narrate(`<strong>Searching for “${state.search.trim()}”.</strong> The preview below the box translates your filter into plain English — that’s exactly what a BPF filter does on the command line.`);
   }
@@ -342,6 +345,8 @@ async function selectPacket(id, userInitiated = false) {
   els.hexBox.textContent = full.hex;
 
   if (userInitiated) {
+    updateContextForPacket(full);
+    recordInteraction(`Selected packet #${full.id} (${full.protocol}) and opened its full dissection.`);
     narrate(`<strong>Packet #${full.id} — ${full.protocol}:</strong> ${full.narration} The layers below show how it’s wrapped: each layer adds its own header, like Russian dolls.`);
   }
 }
@@ -488,6 +493,19 @@ function setContext(step, action) {
   $("contextNote").textContent = step.say;
   $("latestInteraction").textContent = action || "Scene prepared; waiting for the next walkthrough action.";
 }
+function recordInteraction(message) {
+  const latest=$("latestInteraction");
+  if(latest) latest.textContent=message;
+}
+function updateContextForPacket(packet) {
+  $("contextTitle").textContent=`Packet #${packet.id} · ${packet.protocol}`;
+  $("contextViewing").textContent=`Packet #${packet.id} from ${packet.src_ip} to ${packet.dst_ip}, displayed in the packet inspector.`;
+  $("contextDoes").textContent="The inspector exposes the packet flow, protocol layers, decoded fields, payload preview and raw bytes.";
+  $("contextHow").textContent="The backend dissects the captured Scapy packet and returns structured layer and field explanations to the browser.";
+  $("contextWhy").textContent=`This ${packet.protocol} record adds packet-level evidence to the wider traffic story.`;
+  $("contextNote").textContent=packet.narration||`Packet #${packet.id} is classified as ${packet.protocol}.`;
+  $("contextScene").textContent="PACKET SELECTED";
+}
 function setAction(status, message, done=false) {
   els.tourActionStatus.textContent = status;
   els.tourActionStatus.classList.toggle("complete", done);
@@ -508,7 +526,6 @@ function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 async function waitForProtocol(protocol, timeout=9000) {
   const until = Date.now()+timeout;
   while (Date.now()<until) {
-    await pollPackets();
     const found = state.packets.find(p => p.protocol===protocol);
     if (found) return found;
     await sleep(250);
