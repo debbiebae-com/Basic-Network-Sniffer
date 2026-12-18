@@ -64,6 +64,7 @@ const state = {
   tourStep: 0,
   tourRunning: false,
   tourBusy: false,
+  tourRunId: 0,
   tourHistory: [],
   colors: {},
 };
@@ -526,6 +527,7 @@ function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 async function waitForProtocol(protocol, timeout=9000) {
   const until = Date.now()+timeout;
   while (Date.now()<until) {
+    if (!state.tourRunning) throw new Error("Walkthrough exited.");
     const found = state.packets.find(p => p.protocol===protocol);
     if (found) return found;
     await sleep(250);
@@ -554,11 +556,13 @@ async function runSceneAction(index) {
     els.modeSelect.value="simulation"; els.ifaceGroup.hidden=true;
     renderState(await api("/api/start",{method:"POST",body:JSON.stringify({mode:"simulation",speed:4})}));
     const first = await waitForProtocol("ARP",7000);
+    if (!state.tourRunning) return;
     await selectPacket(first.id);
     setAction("ACTION COMPLETED", "Cleared the previous capture, started the local simulation at 4× speed and selected its first ARP frame.", true);
   } else if (["dns","tcp","http","tls"].includes(step.id)) {
     const protocol = step.id.toUpperCase();
     const packet = await waitForProtocol(protocol);
+    if (!state.tourRunning) return;
     applyDemoFilter(protocol);
     await selectPacket(packet.id);
     const row = document.querySelector(`tr[data-id="${packet.id}"]`);
@@ -570,9 +574,11 @@ async function runSceneAction(index) {
     await pollStats();
     setAction("FILTERS CLEARED", "Removed protocol and text filters; refreshed the aggregate charts using the full capture.", true);
   } else if (step.id==="export") {
+    if (!state.tourRunning) return;
     const res=await fetch("/api/export/pcap");
     if(!res.ok) throw new Error("The capture has no packets available to export.");
     const blob=await res.blob();
+    if (!state.tourRunning) return;
     const url=URL.createObjectURL(blob);
     const a=document.createElement("a"); a.href=url; a.download="packets.pcap";
     document.body.appendChild(a); a.click(); a.remove();
@@ -590,6 +596,7 @@ async function runSceneAction(index) {
 }
 async function showTourStep(i) {
   if(!state.tourRunning || state.tourBusy) return;
+  const runId=state.tourRunId;
   const next=Math.max(0,Math.min(TOUR.length-1,i));
   state.tourBusy=true; state.tourStep=next;
   const step=TOUR[next];
@@ -600,24 +607,33 @@ async function showTourStep(i) {
   els.tourSay.textContent=step.say;
   els.tourWhy.textContent=step.why;
   els.tourPoints.innerHTML=step.points.map(p=>`<li>${p}</li>`).join("");
-  els.tourPrev.disabled=next===0;
+  els.tourPrev.disabled=true;
+  els.tourNext.disabled=true;
   els.tourNext.textContent=next===TOUR.length-1?"Finish walkthrough":"Continue →";
   setContext(step,"Scene is preparing its demonstration action.");
   try {
     await runSceneAction(next);
+    if (!state.tourRunning || runId!==state.tourRunId) return;
     narrate(`<strong>${step.title}:</strong> ${step.say}`);
   } catch(error) {
+    if (!state.tourRunning || runId!==state.tourRunId) return;
     setAction("ACTION NEEDS ATTENTION",error.message||"The scene action could not be completed.",false);
     narrate(`<strong>Walkthrough paused:</strong> ${error.message||"A scene action could not be completed."}`);
-  } finally { state.tourBusy=false; }
+  } finally {
+    state.tourBusy=false;
+    if (state.tourRunning && runId===state.tourRunId) {
+      els.tourPrev.disabled=state.tourStep===0;
+      els.tourNext.disabled=false;
+    }
+  }
 }
 function startTour() {
-  state.tourRunning=true; state.tourStep=0; state.tourPanelOpen=true;
+  state.tourRunId+=1; state.tourRunning=true; state.tourStep=0; state.tourPanelOpen=true;
   els.tourPanel.hidden=false;
   showTourStep(0);
 }
 function exitTour() {
-  state.tourRunning=false; state.tourPanelOpen=false; els.tourPanel.hidden=true;
+  state.tourRunning=false; state.tourRunId+=1; state.tourPanelOpen=false; els.tourPanel.hidden=true;
   clearSpotlight();
   narrate("<strong>Walkthrough exited.</strong> Packet capture and the normal PacketLens controls remain available.");
 }
