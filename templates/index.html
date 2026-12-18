@@ -33,6 +33,18 @@
   <p id="narrationText">Welcome! This app captures network packets and shows what’s inside them. Press <strong>Start</strong> and watch packets appear — then click one to dissect it layer by layer.</p>
 </section>
 
+<!-- ======================= CONTEXTUAL EXPLANATION ======================= -->
+<section class="context-panel" id="contextPanel" aria-live="polite">
+  <div class="context-heading"><div><div class="presenter-eyebrow">APPLICATION FIELD GUIDE</div><h2 id="contextTitle">Understanding the packet workflow</h2></div><span id="contextScene" class="context-scene">READY</span></div>
+  <div class="context-grid">
+    <article><h3>What you're viewing</h3><p id="contextViewing">The packet capture workspace and its live traffic list.</p></article>
+    <article><h3>What it does</h3><p id="contextDoes">Collects packets and makes their structure inspectable.</p></article>
+    <article><h3>How it works</h3><p id="contextHow">Scapy builds or captures packets; the engine dissects headers and payloads for the browser.</p></article>
+    <article><h3>Why it matters</h3><p id="contextWhy">Visibility into traffic helps explain communication and troubleshoot network behavior.</p></article>
+    <article class="context-note"><h3>Presentation note</h3><p id="contextNote">PacketLens turns network traffic into a readable, teachable sequence.</p></article>
+  </div>
+  <div class="latest-interaction"><strong>Latest interaction</strong><span id="latestInteraction">No walkthrough action has run yet.</span></div>
+</section>
 <!-- ======================= CONTROLS ======================= -->
 <section class="controls" aria-label="Capture controls">
   <div class="control-group">
@@ -194,21 +206,18 @@
 </aside>
 
 <!-- ======================= PRESENTER SCRIPT ======================= -->
-<aside id="tourPanel" class="tour-panel" hidden>
-  <div class="tour-head">
-    <h2>🎓 Presenter script</h2>
-    <button class="learn-close" id="tourClose" aria-label="Close presenter script">✕</button>
-  </div>
-  <p class="tour-intro">Follow the steps in order. Each step highlights where to look and gives you the exact words to say.</p>
-  <div class="tour-progress"><span id="tourStepLabel">Step 1 of 7</span><div class="tour-bar"><div id="tourBarFill"></div></div></div>
-  <h3 id="tourTitle"></h3>
-  <p id="tourSay" class="tour-say"></p>
+<aside id="tourPanel" class="tour-panel" hidden aria-label="Presenter notes">
+  <div class="tour-head"><div><div class="presenter-eyebrow">LIVE PRODUCT DEMONSTRATION</div><h2>Presenter Notes</h2></div>
+    <button class="learn-close" id="tourClose" aria-label="Exit walkthrough">✕</button></div>
+  <div class="tour-progress"><span id="tourStepLabel">Scene 1 of 7</span><div class="tour-bar"><div id="tourBarFill"></div></div></div>
+  <h3 id="tourTitle"></h3><p id="tourIntro" class="tour-intro"></p>
+  <section class="guide-card narrative-card"><div class="guide-label">SYSTEM NARRATIVE</div><p id="tourSay" class="tour-say"></p><button id="copyExplanation" class="btn btn-small">Copy explanation</button></section>
+  <section class="guide-card action-card"><div class="guide-label">LIVE WALKTHROUGH ACTION</div><span id="tourActionStatus" class="action-status">READY</span><p id="tourAction"></p></section>
+  <div class="guide-label key-label">KEY POINTS</div><ul id="tourPoints" class="tour-points"></ul>
   <p id="tourWhy" class="tour-why"></p>
-  <div class="tour-actions">
-    <button id="tourPrev" class="btn">← Back</button>
-    <button id="tourNext" class="btn btn-primary">Next →</button>
-  </div>
-  <p class="tour-keys">Keys: <kbd>←</kbd>/<kbd>→</kbd> move steps · <kbd>Space</kbd> start/pause · <kbd>Esc</kbd> close</p>
+  <p class="tour-limit">DEMO SCOPE · Simulation creates Scapy packets locally; it does not inspect or change a production network. Live capture requires permission and suitable OS privileges. TLS application content remains encrypted.</p>
+  <div class="tour-actions"><button id="tourPrev" class="btn">← Previous</button><button id="tourNext" class="btn btn-primary">Continue →</button></div>
+  <p class="tour-keys">Use ← / → to navigate. Exit stops walkthrough automation; capture remains available.</p>
 </aside>
 
 <!-- ======================= SHORTCUTS ======================= -->
