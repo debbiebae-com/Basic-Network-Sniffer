@@ -331,3 +331,14 @@ kbd {
   .tour-panel { max-height:52vh; padding:14px; }
   .tour-actions { gap:8px; }
 }
+
+@media (min-width:1200px) {
+  body:has(#tourPanel:not([hidden])) .controls,
+  body:has(#tourPanel:not([hidden])) .warning,
+  body:has(#tourPanel:not([hidden])) .narration { margin-right:390px; }
+}
+@media (max-width:980px) {
+  body:has(#tourPanel:not([hidden])) .controls,
+  body:has(#tourPanel:not([hidden])) .warning,
+  body:has(#tourPanel:not([hidden])) .narration { margin-right:12px; }
+}
