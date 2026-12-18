@@ -43,6 +43,10 @@ const els = {
   tourTitle: $("tourTitle"),
   tourSay: $("tourSay"),
   tourWhy: $("tourWhy"),
+  tourIntro: $("tourIntro"),
+  tourAction: $("tourAction"),
+  tourActionStatus: $("tourActionStatus"),
+  tourPoints: $("tourPoints"),
   tourPrev: $("tourPrev"),
   tourNext: $("tourNext"),
   shortcutsOverlay: $("shortcutsOverlay"),
@@ -58,6 +62,10 @@ const state = {
   activeProtos: new Set(), // empty = show all
   search: "",
   tourStep: 0,
+  tourRunning: false,
+  tourBusy: false,
+  tourRunId: 0,
+  tourHistory: [],
   colors: {},
 };
 
@@ -215,6 +223,7 @@ function renderChips() {
   all.addEventListener("click", () => {
     state.activeProtos.clear();
     renderChips(); renderTable();
+    recordInteraction("Cleared the protocol filter; all captured protocols are visible.");
     narrate("<strong>Filter cleared.</strong> Showing every protocol again — TCP, UDP, DNS, HTTP, ICMP, ARP…");
   });
   els.protoChips.appendChild(all);
@@ -227,6 +236,7 @@ function renderChips() {
     chip.addEventListener("click", () => {
       active ? state.activeProtos.delete(proto) : state.activeProtos.add(proto);
       renderChips(); renderTable();
+      recordInteraction(state.activeProtos.size ? `Applied protocol filter: ${[...state.activeProtos].join(", ")}.` : "Cleared the protocol filter; all protocols are visible.");
       narrate(
         state.activeProtos.size
           ? `<strong>Filtering to ${[...state.activeProtos].join(", ")}.</strong> This is how analysts hunt: ignore the noise, keep only the protocol you care about.`
@@ -288,6 +298,7 @@ function renderTable(newIds = new Set()) {
 els.searchInput.addEventListener("input", () => {
   state.search = els.searchInput.value;
   renderTable();
+  recordInteraction(state.search.trim() ? `Applied packet search: ${state.search.trim()}.` : "Cleared the packet search.");
   if (state.search.trim()) {
     narrate(`<strong>Searching for “${state.search.trim()}”.</strong> The preview below the box translates your filter into plain English — that’s exactly what a BPF filter does on the command line.`);
   }
@@ -335,6 +346,8 @@ async function selectPacket(id, userInitiated = false) {
   els.hexBox.textContent = full.hex;
 
   if (userInitiated) {
+    updateContextForPacket(full);
+    recordInteraction(`Selected packet #${full.id} (${full.protocol}) and opened its full dissection.`);
     narrate(`<strong>Packet #${full.id} — ${full.protocol}:</strong> ${full.narration} The layers below show how it’s wrapped: each layer adds its own header, like Russian dolls.`);
   }
 }
@@ -423,86 +436,231 @@ async function pollStats() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Presenter script (guided tour)                                      */
+/* Automated presenter walkthrough                                     */
 /* ------------------------------------------------------------------ */
 const TOUR = [
-  {
-    target: "#packetPanel",
-    title: "1 · What is a packet?",
-    say: "“Every message on the internet is chopped into packets — small, numbered chunks with a header and a payload. This list is our packets, arriving live.”",
-    why: "Goal: define 'packet' in one sentence. Point at the newest row appearing.",
-  },
-  {
-    target: "#inspectorPanel",
-    title: "2 · Anatomy of one packet",
-    say: "“Click any packet and we dissect it. Look at the layers: Ethernet, then IP, then TCP or UDP, then the application. Each layer wraps the next — like Russian dolls.”",
-    why: "Goal: introduce encapsulation. Click a TCP packet, then an HTTP packet.",
-  },
-  {
-    target: "#flowDiagram",
-    title: "3 · Who is talking to whom?",
-    say: "“This flow shows the source and destination IPs. IPs are like postal addresses — routers read them to forward packets across the internet.”",
-    why: "Goal: source/destination IPs. Ask: 'What happens if the destination IP is wrong?'",
-  },
-  {
-    target: "#protoChips",
-    title: "4 · Protocols do different jobs",
-    say: "“Filter by protocol. DNS finds addresses, TCP guarantees delivery, UDP is fast and simple, ICMP diagnoses, ARP finds devices locally. Each has a job.”",
-    why: "Goal: protocol roles. Click the DNS chip, then TCP.",
-  },
-  {
-    target: "#statsPanel",
-    title: "5 · The big picture",
-    say: "“The overview answers: how many packets, how many bytes, which protocols dominate, when traffic spikes, and who talks the most. These are an analyst’s first clues.”",
-    why: "Goal: statistics. Point at the donut and the timeline spike on HTTP.",
-  },
-  {
-    target: "#searchInput",
-    title: "6 · Filtering like an analyst",
-    say: "“Type an IP or port. The preview translates your filter into plain English — that’s what BPF filters do on the command line, and it’s how we hunt for attacks.”",
-    why: "Goal: filtering. Try searching 443 or 8.8.8.8.",
-  },
-  {
-    target: "#btnExport",
-    title: "7 · Take it further",
-    say: "“Export the capture as a .pcap and open it in Wireshark — the professional tool. Same packets, deeper analysis. That’s the bridge from this prototype to real network forensics.”",
-    why: "Goal: next steps. Mention: permissions, encryption (HTTPS hides payloads), and ethics — only capture networks you own or have permission to inspect.",
-  },
+  { id:"capture", target:"#packetPanel", title:"1 · Start the packet story",
+    intro:"Begin with a clean, repeatable demonstration capture.",
+    say:"PacketLens is now generating a controlled browsing story. The simulation creates Scapy packet objects and sends them through the same dissection pipeline used for captured traffic. This keeps the demonstration reproducible without requiring privileged network access.",
+    points:["A packet is a framed unit of network communication.","The sample traffic is generated locally and labelled as simulation.","The capture list updates from the live application API."],
+    why:"This establishes the data source and makes the rest of the walkthrough traceable to one simulated browsing session.",
+    viewing:"The captured-packet table, populated by the active simulation.", does:"Collects and timestamps packet records for inspection.", how:"The Flask API exposes the engine's in-memory packet store; the browser polls for new records.", significance:"A visible packet stream is the evidence base for every later inspection." },
+  { id:"dns", target:"#packetPanel", title:"2 · Resolve the destination",
+    intro:"Follow the browsing story from a domain name to an address.",
+    say:"Before a client can connect to a named website, it needs an IP address. This DNS exchange asks for example.com and shows the corresponding response. The selected row is a real record produced by PacketLens's simulation engine.",
+    points:["DNS translates domain names into network addresses.","UDP port 53 is the familiar DNS transport in this sample.","The same simulated laptop remains the source of the browsing story."],
+    why:"Name resolution is an early dependency in the connection workflow.",
+    viewing:"The DNS query or response row and its protocol details.", does:"Filters the packet list to DNS and selects a matching record.", how:"The UI applies its existing protocol-chip state and calls the packet-detail endpoint.", significance:"It links a human-readable destination to the IP-level traffic that follows." },
+  { id:"tcp", target:"#inspectorPanel", title:"3 · Establish reliable transport",
+    intro:"Inspect the connection setup between the client and web server.",
+    say:"With the destination resolved, the client establishes a TCP connection. The SYN, SYN-ACK and ACK flags form the familiar three-way handshake. Sequence numbers, acknowledgement numbers and window size help TCP provide ordered, reliable delivery.",
+    points:["TCP uses flags to manage connection state.","Sequence and acknowledgement numbers track bytes in the stream.","The source and destination ports identify the communicating applications."],
+    why:"The transport layer explains how application data can move reliably between endpoints.",
+    viewing:"The selected TCP packet, its flow direction, protocol layers and header fields.", does:"Filters to TCP and opens a handshake packet in the inspector.", how:"The packet inspector fetches the full dissection and renders its layer and field explanations.", significance:"The handshake is the transition from name resolution to an established application connection." },
+  { id:"http", target:"#inspectorPanel", title:"4 · Request and receive the page",
+    intro:"Inspect the application-level exchange that completes the sample web request.",
+    say:"The client now sends an HTTP GET request for the root page, and the server answers with HTTP 200 OK. PacketLens exposes the method, path, status line and readable payload preview, connecting the low-level headers to the action a person recognizes: loading a web page.",
+    points:["GET identifies the requested resource.","HTTP 200 OK indicates a successful response in this sample.","The payload preview and hex dump expose different views of the packet data."],
+    why:"This is the clearest end-to-end outcome in the simulated browsing workflow.",
+    viewing:"The HTTP request or response selected in the packet inspector.", does:"Filters to HTTP and selects the request/response record.", how:"The existing dissector identifies HTTP start lines and attaches field-level explanations.", significance:"It shows how network packets carry an application transaction." },
+  { id:"tls", target:"#inspectorPanel", title:"5 · See encrypted traffic",
+    intro:"Compare readable HTTP with the beginning of an encrypted HTTPS session.",
+    say:"The capture also contains a TLS ClientHello directed to port 443. The handshake metadata can be recognized, but the application content is encrypted. PacketLens deliberately does not present encrypted bytes as readable website content.",
+    points:["TLS protects application data in transit.","A ClientHello begins negotiation for a secure session.","Encryption limits what a passive packet view can reveal."],
+    why:"A useful sniffer must explain both what it can reveal and where encryption creates a boundary.",
+    viewing:"The TLS packet and its transport and encryption-related layer explanation.", does:"Filters to TLS and selects the simulated ClientHello packet.", how:"The dissector recognizes the TLS record marker and labels the payload as encrypted.", significance:"It demonstrates realistic visibility limits rather than implying that HTTPS content is exposed." },
+  { id:"overview", target:"#statsPanel", title:"6 · Read the traffic overview",
+    intro:"Step back from an individual packet and assess the capture as a whole.",
+    say:"The traffic overview aggregates the same captured records into packet and byte totals, protocol distribution, activity over time and top source addresses. These summaries help an analyst spot dominant protocols, bursts of activity and the systems contributing most traffic.",
+    points:["Packet and byte totals quantify the capture.","The donut summarizes protocol mix; the timeline shows activity over time.","Top talkers rank source addresses by packet count."],
+    why:"Analysis combines packet-level evidence with a broader view of traffic patterns.",
+    viewing:"The statistics cards and charts computed from the current capture.", does:"Clears the protocol/search filters so the complete capture contributes to the overview.", how:"The browser requests /api/stats and renders counts, protocol buckets, timeline and source counters.", significance:"Aggregate context helps prioritize which individual packets deserve closer inspection." },
+  { id:"export", target:"#btnExport", title:"7 · Preserve the evidence",
+    intro:"Finish by exporting the captured packet set for deeper analysis.",
+    say:"The demonstration ends with a PCAP export. This file preserves the captured packet bytes in a format that tools such as Wireshark can open for further protocol analysis. The export contains this application's current capture; in this walkthrough it is simulated demonstration traffic.",
+    points:["PCAP is a portable packet-capture format.","The same records can be explored in a specialist analyzer.","Simulation output is demonstration data, not evidence from a production network."],
+    why:"The workflow concludes with a reusable artifact and a clear boundary around the sample data.",
+    viewing:"The export control and the completed capture summary.", does:"Requests the application's existing PCAP export endpoint and downloads the generated file.", how:"Flask serializes the engine's stored Scapy packets through the existing export route.", significance:"A capture becomes portable for deeper inspection, teaching and reproducible analysis." }
 ];
 
+const CONTEXT = ["viewing","does","how","significance","note"];
+function setContext(step, action) {
+  $("contextTitle").textContent = step.title.replace(/^\d+ · /,"");
+  $("contextScene").textContent = `SCENE ${state.tourStep+1} / ${TOUR.length}`;
+  $("contextViewing").textContent = step.viewing;
+  $("contextDoes").textContent = step.does;
+  $("contextHow").textContent = step.how;
+  $("contextWhy").textContent = step.significance;
+  $("contextNote").textContent = step.say;
+  $("latestInteraction").textContent = action || "Scene prepared; waiting for the next walkthrough action.";
+}
+function recordInteraction(message) {
+  const latest=$("latestInteraction");
+  if(latest) latest.textContent=message;
+}
+function updateContextForPacket(packet) {
+  $("contextTitle").textContent=`Packet #${packet.id} · ${packet.protocol}`;
+  $("contextViewing").textContent=`Packet #${packet.id} from ${packet.src_ip} to ${packet.dst_ip}, displayed in the packet inspector.`;
+  $("contextDoes").textContent="The inspector exposes the packet flow, protocol layers, decoded fields, payload preview and raw bytes.";
+  $("contextHow").textContent="The backend dissects the captured Scapy packet and returns structured layer and field explanations to the browser.";
+  $("contextWhy").textContent=`This ${packet.protocol} record adds packet-level evidence to the wider traffic story.`;
+  $("contextNote").textContent=packet.narration||`Packet #${packet.id} is classified as ${packet.protocol}.`;
+  $("contextScene").textContent="PACKET SELECTED";
+}
+function setAction(status, message, done=false) {
+  els.tourActionStatus.textContent = status;
+  els.tourActionStatus.classList.toggle("complete", done);
+  els.tourAction.textContent = message;
+  $("latestInteraction").textContent = message;
+}
 function clearSpotlight() {
   document.querySelectorAll(".spotlight").forEach((el) => el.classList.remove("spotlight"));
 }
-
-function showTourStep(i) {
-  state.tourStep = Math.max(0, Math.min(TOUR.length - 1, i));
-  const step = TOUR[state.tourStep];
-  els.tourStepLabel.textContent = `Step ${state.tourStep + 1} of ${TOUR.length}`;
-  els.tourBarFill.style.width = `${((state.tourStep + 1) / TOUR.length) * 100}%`;
-  els.tourTitle.textContent = step.title;
-  els.tourSay.textContent = step.say;
-  els.tourWhy.textContent = step.why;
-  els.tourPrev.disabled = state.tourStep === 0;
-  els.tourNext.textContent = state.tourStep === TOUR.length - 1 ? "Restart ↺" : "Next →";
+function focusTarget(selector) {
   clearSpotlight();
-  const target = document.querySelector(step.target);
-  if (target) {
-    target.classList.add("spotlight");
-    target.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
-  narrate(`<strong>Presenter step ${state.tourStep + 1}:</strong> ${step.say}`);
+  const target = document.querySelector(selector);
+  if (!target) return;
+  target.classList.add("spotlight");
+  target.scrollIntoView({ behavior:"smooth", block:"center", inline:"nearest" });
 }
-
-$("btnTour").addEventListener("click", () => {
-  els.tourPanel.hidden = !els.tourPanel.hidden;
-  if (!els.tourPanel.hidden) showTourStep(state.tourStep);
-  else clearSpotlight();
-});
-$("tourClose").addEventListener("click", () => { els.tourPanel.hidden = true; clearSpotlight(); });
-els.tourPrev.addEventListener("click", () => showTourStep(state.tourStep - 1));
-els.tourNext.addEventListener("click", () => {
-  if (state.tourStep === TOUR.length - 1) showTourStep(0);
-  else showTourStep(state.tourStep + 1);
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+async function waitForProtocol(protocol, timeout=9000) {
+  const until = Date.now()+timeout;
+  while (Date.now()<until) {
+    if (!state.tourRunning) throw new Error("Walkthrough exited.");
+    const found = state.packets.find(p => p.protocol===protocol);
+    if (found) return found;
+    await sleep(250);
+  }
+  throw new Error(`No ${protocol} packet arrived before the demo timeout.`);
+}
+function applyDemoFilter(protocol) {
+  state.activeProtos = new Set([protocol]);
+  state.search = "";
+  els.searchInput.value = "";
+  renderChips(); renderTable();
+}
+async function runSceneAction(index) {
+  const step = TOUR[index];
+  els.tourActionStatus.classList.remove("complete");
+  setAction("RUNNING", "Preparing the application state for this scene…");
+  if (step.id==="capture") {
+    if (state.mode!=="simulation" || !state.running) {
+      await api("/api/stop",{method:"POST"});
+    }
+    await api("/api/clear",{method:"POST"});
+    state.packets=[]; state.latestId=0; state.selectedId=null; state.selectedIndex=-1;
+    state.activeProtos.clear(); state.search=""; els.searchInput.value="";
+    els.inspectorBody.hidden=true; els.inspectorEmpty.hidden=false;
+    renderChips(); renderTable();
+    els.modeSelect.value="simulation"; els.ifaceGroup.hidden=true;
+    renderState(await api("/api/start",{method:"POST",body:JSON.stringify({mode:"simulation",speed:4})}));
+    const first = await waitForProtocol("ARP",7000);
+    if (!state.tourRunning) return;
+    await selectPacket(first.id);
+    setAction("ACTION COMPLETED", "Cleared the previous capture, started the local simulation at 4× speed and selected its first ARP frame.", true);
+  } else if (["dns","tcp","http","tls"].includes(step.id)) {
+    const protocol = step.id.toUpperCase();
+    const packet = await waitForProtocol(protocol);
+    if (!state.tourRunning) return;
+    applyDemoFilter(protocol);
+    await selectPacket(packet.id);
+    const row = document.querySelector(`tr[data-id="${packet.id}"]`);
+    if (row) row.scrollIntoView({behavior:"smooth",block:"center"});
+    setAction("RECORD SELECTED", `${protocol} filter applied and packet #${packet.id} opened in the real packet inspector.`, true);
+  } else if (step.id==="overview") {
+    state.activeProtos.clear(); state.search=""; els.searchInput.value="";
+    renderChips(); renderTable();
+    await pollStats();
+    setAction("FILTERS CLEARED", "Removed protocol and text filters; refreshed the aggregate charts using the full capture.", true);
+  } else if (step.id==="export") {
+    if (!state.tourRunning) return;
+    const res=await fetch("/api/export/pcap");
+    if(!res.ok) throw new Error("The capture has no packets available to export.");
+    const blob=await res.blob();
+    if (!state.tourRunning) return;
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a"); a.href=url; a.download="packets.pcap";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    setAction("EXPORT COMPLETED", "The current simulated capture was downloaded as packets.pcap. It can now be opened in Wireshark.", true);
+  }
+  await refreshState();
+  focusTarget(step.target);
+  if(step.id==="tcp"||step.id==="http"||step.id==="tls") {
+    $("inspectorPanel").scrollIntoView({behavior:"smooth",block:"start"});
+    const inner=step.id==="tls" ? els.layerStack : els.flowDiagram;
+    inner.scrollIntoView({behavior:"smooth",block:"center"});
+    inner.classList.add("spotlight");
+  }
+}
+async function showTourStep(i) {
+  if(!state.tourRunning || state.tourBusy) return;
+  const runId=state.tourRunId;
+  const next=Math.max(0,Math.min(TOUR.length-1,i));
+  state.tourBusy=true; state.tourStep=next;
+  const step=TOUR[next];
+  els.tourStepLabel.textContent=`Scene ${next+1} of ${TOUR.length}`;
+  els.tourBarFill.style.width=`${((next+1)/TOUR.length)*100}%`;
+  els.tourTitle.textContent=step.title;
+  els.tourIntro.textContent=step.intro;
+  els.tourSay.textContent=step.say;
+  els.tourWhy.textContent=step.why;
+  els.tourPoints.innerHTML=step.points.map(p=>`<li>${p}</li>`).join("");
+  els.tourPrev.disabled=true;
+  els.tourNext.disabled=true;
+  els.tourNext.textContent=next===TOUR.length-1?"Finish walkthrough":"Continue →";
+  setContext(step,"Scene is preparing its demonstration action.");
+  try {
+    await runSceneAction(next);
+    if (!state.tourRunning || runId!==state.tourRunId) return;
+    narrate(`<strong>${step.title}:</strong> ${step.say}`);
+  } catch(error) {
+    if (!state.tourRunning || runId!==state.tourRunId) return;
+    setAction("ACTION NEEDS ATTENTION",error.message||"The scene action could not be completed.",false);
+    narrate(`<strong>Walkthrough paused:</strong> ${error.message||"A scene action could not be completed."}`);
+  } finally {
+    state.tourBusy=false;
+    if (state.tourRunning && runId===state.tourRunId) {
+      els.tourPrev.disabled=state.tourStep===0;
+      els.tourNext.disabled=false;
+    }
+  }
+}
+function startTour() {
+  state.tourRunId+=1; state.tourRunning=true; state.tourStep=0; state.tourPanelOpen=true;
+  els.tourPanel.hidden=false;
+  showTourStep(0);
+}
+function exitTour() {
+  state.tourRunning=false; state.tourRunId+=1; state.tourPanelOpen=false; els.tourPanel.hidden=true;
+  clearSpotlight();
+  narrate("<strong>Walkthrough exited.</strong> Packet capture and the normal PacketLens controls remain available.");
+}
+function finishTour() {
+  state.tourRunning=false;
+  clearSpotlight();
+  els.tourTitle.textContent="Demonstration complete";
+  els.tourIntro.textContent="The packet story has been captured, inspected, summarized and exported.";
+  els.tourSay.textContent="PacketLens has demonstrated a complete simulated browsing workflow: discovery, transport, application data, encryption visibility, traffic analysis and portable capture export.";
+  els.tourActionStatus.textContent="WALKTHROUGH COMPLETE";
+  els.tourAction.textContent="The PCAP export has been initiated. The application remains available for further manual exploration.";
+  els.tourNext.textContent="Run again ↺";
+  els.tourPrev.disabled=false;
+  $("contextScene").textContent="COMPLETE";
+  $("contextNote").textContent=els.tourSay.textContent;
+  $("latestInteraction").textContent=els.tourAction.textContent;
+  narrate("<strong>Walkthrough complete.</strong> The simulated packet workflow has been inspected and exported. No production network was changed.");
+}
+$("btnTour").addEventListener("click",()=>{ if(state.tourRunning){els.tourPanel.hidden=!els.tourPanel.hidden; if(!els.tourPanel.hidden) focusTarget(TOUR[state.tourStep].target);} else startTour(); });
+$("tourClose").addEventListener("click",exitTour);
+els.tourPrev.addEventListener("click",()=>showTourStep(state.tourStep-1));
+els.tourNext.addEventListener("click",()=>{ if(!state.tourRunning){startTour();return;} if(state.tourStep===TOUR.length-1){finishTour();return;} showTourStep(state.tourStep+1); });
+$("copyExplanation").addEventListener("click",async()=>{
+  const text=`${els.tourTitle.textContent}\n\n${els.tourSay.textContent}\n\n${els.tourAction.textContent}`;
+  try { await navigator.clipboard.writeText(text); $("copyExplanation").textContent="Copied"; }
+  catch { $("copyExplanation").textContent="Copy unavailable"; }
+  setTimeout(()=>$("copyExplanation").textContent="Copy explanation",1600);
 });
 
 /* ------------------------------------------------------------------ */
@@ -520,6 +678,7 @@ document.addEventListener("keydown", (e) => {
     els.shortcutsOverlay.hidden = true;
     els.tourPanel.hidden = true;
     els.learnCard.hidden = true;
+    if(state.tourRunning) exitTour();
     clearSpotlight();
     return;
   }
@@ -527,7 +686,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === " ") { e.preventDefault(); els.btnStart.click(); }
   else if (e.key.toLowerCase() === "c") els.btnClear.click();
   else if (e.key === "?") els.shortcutsOverlay.hidden = !els.shortcutsOverlay.hidden;
-  else if (e.key === "ArrowRight" && !els.tourPanel.hidden) showTourStep(state.tourStep + 1);
+  else if (e.key === "ArrowRight" && !els.tourPanel.hidden) els.tourNext.click();
   else if (e.key === "ArrowLeft" && !els.tourPanel.hidden) showTourStep(state.tourStep - 1);
   else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
@@ -539,8 +698,8 @@ document.addEventListener("keydown", (e) => {
   }
   else if (e.key === "Enter" && state.selectedId) selectPacket(state.selectedId, true);
   else if (/^[1-7]$/.test(e.key)) {
-    els.tourPanel.hidden = false;
-    showTourStep(parseInt(e.key, 10) - 1);
+    if (!state.tourRunning) startTour();
+    else { els.tourPanel.hidden = false; showTourStep(parseInt(e.key, 10) - 1); }
   }
 });
 
